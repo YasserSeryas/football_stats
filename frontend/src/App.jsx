@@ -15,6 +15,18 @@ const norm = (s) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
+function useIsNarrow(px = 800) {
+  const query = `(max-width: ${px}px)`;
+  const [narrow, setNarrow] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = (e) => setNarrow(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [query]);
+  return narrow;
+}
+
 export default function App() {
   const [comps, setComps] = useState([]);
   const [teams, setTeams] = useState([]);
@@ -25,6 +37,7 @@ export default function App() {
   const [compData, setCompData] = useState(null);
   const [hover, setHover] = useState(null);
   const [error, setError] = useState(null);
+  const narrow = useIsNarrow();
 
   useEffect(() => {
     Promise.all([getJSON("competitions.json"), getJSON("teams.json")])
@@ -145,7 +158,10 @@ export default function App() {
         )}
 
         <div className="canvaswrap">
-          <Canvas camera={{ position: [0, 1.5, 12], fov: 50 }}>
+          <Canvas
+            key={narrow ? "m" : "d"}
+            camera={{ position: [0, 1.5, narrow ? 19 : 12], fov: 50 }}
+          >
             <ambientLight intensity={0.7} />
             <directionalLight position={[5, 8, 5]} intensity={1.2} />
             {showTeam ? (
