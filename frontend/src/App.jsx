@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
+import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
 import { getJSON } from "./api";
 import Timeline from "./Timeline";
 import Standings3D from "./Standings3D";
 import Standings from "./Standings";
+import SeasonRace from "./SeasonRace";
+import RaceControls from "./RaceControls";
 import Scorers from "./Scorers";
 import TeamPlayers from "./TeamPlayers";
 import "./App.css";
@@ -37,7 +40,10 @@ export default function App() {
   const [compData, setCompData] = useState(null);
   const [hover, setHover] = useState(null);
   const [error, setError] = useState(null);
+  const [view, setView] = useState("table");
+  const [idx, setIdx] = useState(0);
   const narrow = useIsNarrow();
+  const [fx, setFx] = useState(!narrow);
 
   useEffect(() => {
     Promise.all([getJSON("competitions.json"), getJSON("teams.json")])
@@ -49,6 +55,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    setView("table");
+    setIdx(0);
     if (!comp) {
       setCompData(null);
       return;
@@ -92,9 +100,16 @@ export default function App() {
   };
 
   const table = compData?.table ?? [];
+  const history = compData?.history ?? [];
   const showTeam = team && teamId;
+  const raceOn = view === "race" && !showTeam && history.length > 0;
+  const snapshot = history[Math.min(idx, Math.max(history.length - 1, 0))];
+  const maxPts = history.length
+    ? Math.max(...history[history.length - 1].rows.map((r) => r[1]), 1)
+    : 1;
   const activeId = hover && hover.pts !== undefined ? hover.id : null;
   const noPlayed = showTeam && !team.matches.some((m) => m.home_goals !== null);
+  const split = !showTeam && table.length > 0 && !raceOn;
 
   return (
     <div className="layout">
@@ -146,8 +161,8 @@ export default function App() {
         {results.length === 0 && <p className="muted">Aucune équipe trouvée</p>}
       </aside>
 
-      <main className={`scene ${!showTeam && table.length > 0 ? "split" : ""}`}>
-        {!showTeam && table.length > 0 && (
+      <main className={`scene ${split ? "split" : ""}`}>
+        {split && (
           <Standings
             table={table}
             code={comp}
@@ -164,11 +179,23 @@ export default function App() {
           >
             <ambientLight intensity={0.7} />
             <directionalLight position={[5, 8, 5]} intensity={1.2} />
+
             {showTeam ? (
               <Timeline
                 key={teamId}
                 matches={team.matches}
                 teamId={teamId}
+                onHover={setHover}
+              />
+            ) : raceOn ? (
+              <SeasonRace
+                key={comp}
+                snapshot={snapshot}
+                maxPts={maxPts}
+                table={table}
+                code={comp}
+                activeId={activeId}
+                onSelect={pick}
                 onHover={setHover}
               />
             ) : (
@@ -183,12 +210,57 @@ export default function App() {
                 />
               )
             )}
+
             <OrbitControls
               makeDefault
               enablePan={false}
               maxPolarAngle={Math.PI / 2.1}
             />
+
+            {fx && (
+              <EffectComposer>
+                <Bloom intensity={0.5} luminanceThreshold={0.55} mipmapBlur />
+                <Vignette offset={0.3} darkness={0.7} />
+              </EffectComposer>
+            )}
           </Canvas>
+
+          <div className="viewbar">
+            {!showTeam && history.length > 0 && (
+              <>
+                <button
+                  className={!raceOn ? "tab on" : "tab"}
+                  onClick={() => setView("table")}
+                >
+                  Classement
+                </button>
+                <button
+                  className={raceOn ? "tab on" : "tab"}
+                  onClick={() => {
+                    setView("race");
+                    setIdx(0);
+                  }}
+                >
+                  Course de la saison
+                </button>
+              </>
+            )}
+            <button
+              className={fx ? "tab on" : "tab"}
+              onClick={() => setFx(!fx)}
+            >
+              ✨ FX
+            </button>
+          </div>
+
+          {raceOn && (
+            <RaceControls
+              index={idx}
+              total={history.length}
+              label={`Journée ${snapshot.md}`}
+              onChange={setIdx}
+            />
+          )}
 
           {noPlayed && (
             <p className="hint">Aucun match terminé pour cette équipe.</p>
@@ -263,6 +335,12 @@ export default function App() {
                 </b>
                 <br />
                 {hover.competition} · {hover.date?.slice(0, 10)}
+              </>
+            ) : hover.race ? (
+              <>
+                <b>{hover.name}</b>
+                <br />
+                {hover.pts} pts · {hover.p} matchs · diff {hover.gd}
               </>
             ) : (
               <>

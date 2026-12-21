@@ -384,3 +384,44 @@
     display: none;
   }
 }
+.viewbar {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.viewbar .tab {
+  flex: none;
+  padding: 6px 10px;
+}
+
+.race {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: rgba(18, 26, 51, 0.85);
+  border-radius: 8px;
+}
+.race .tab {
+  flex: none;
+  width: 40px;
+}
+.race input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+.rlabel {
+  min-width: 90px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

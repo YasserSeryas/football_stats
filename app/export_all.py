@@ -48,7 +48,26 @@ def league_table(ms, teams):
                      "gd": row["gf"] - row["ga"], **row})
     rows.sort(key=lambda r: (-r["pts"], -r["gd"], -r["gf"]))
     return rows
+def league_history(ms):
+    by_md = defaultdict(list)
+    for m in ms:
+        if m["home_goals"] is not None and m["matchday"]:
+            by_md[m["matchday"]].append(m)
 
+    acc = defaultdict(lambda: [0, 0, 0, 0])  # pts, diff, buts pour, joués
+    hist = []
+    for md in sorted(by_md):
+        for m in by_md[md]:
+            for tid in (m["home_id"], m["away_id"]):
+                gf, ga, r = outcome(m, tid)
+                a = acc[tid]
+                a[0] += {"W": 3, "D": 1, "L": 0}[r]
+                a[1] += gf - ga
+                a[2] += gf
+                a[3] += 1
+        rows = sorted(acc.items(), key=lambda kv: (-kv[1][0], -kv[1][1], -kv[1][2]))
+        hist.append({"md": md, "rows": [[tid, a[0], a[1], a[3]] for tid, a in rows]})
+    return hist
 
 def dump(path, obj):
     path.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -112,6 +131,7 @@ def main():
         dump(OUT / "competitions" / f"{comp['code']}.json", {
             "info": comp,
             "table": table,
+            "history": league_history(ms) if comp["type"] == "LEAGUE" else [],
             "scorers": sorted(sc, key=lambda s: (-s["goals"], -s["assists"]))[:20],
             "assisters": sorted([s for s in sc if s["assists"] > 0],
                                 key=lambda s: (-s["assists"], -s["goals"]))[:20],
